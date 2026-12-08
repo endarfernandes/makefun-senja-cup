@@ -15,6 +15,30 @@ import { depthToY, depthScale, fmtClock, halfLabel, goalMouthDepth } from './wor
 export const cv = document.getElementById('game');
 export const ctx = cv.getContext('2d');
 
+/* ---- broadcast design system (UI polish, 8 Des 2026) ----
+   One type system (Arial only — system stack, works offline and from
+   file:// or http), one token palette (deep indigo night, sunset
+   amber, cream; team colours kept for SENJA orange / KPG teal), one
+   pill language. Presentation only: no gameplay, timing, or data
+   changes — every number shown is the same match data as before. */
+const UI = {
+  ink: '#150a2c', panelSolid: '#1d0f38',
+  gold: '#ffd21a', amber: '#ffb347', cream: '#fff6e0', muted: '#cbb8e8',
+  line: 'rgba(255,255,255,0.16)', faint: 'rgba(255,255,255,0.08)',
+};
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function panel(x, y, w, h, r, fill, stroke) {
+  rr(x, y, w, h, r);
+  ctx.fillStyle = fill; ctx.fill();
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+}
+function text(str, x, y, font, color, align = 'left', baseline = 'middle') {
+  ctx.font = font; ctx.fillStyle = color;
+  ctx.textAlign = align; ctx.textBaseline = baseline;
+  ctx.fillText(str, x, y);
+}
+function track(px) { ctx.letterSpacing = px + 'px'; }
+
 /* The setting (sky, sun, houses, floodlights, crowd) is drawn unscaled:
    the camera below zooms the pitch only, never the setting. */
 export function drawSetting(m, t) {
@@ -272,73 +296,81 @@ export function drawBall(m) {
   ctx.beginPath(); ctx.arc(b.x, y, 5.2, 0, 6.2832); ctx.stroke();
 }
 
-/* ---- broadcast layer: visible in EVERY screenshot (brief #4) ---- */
+/* ---- broadcast layer: visible in EVERY screenshot (brief #4) ----
+   Redesigned 8 Des 2026: one 42px top bar (competition | score bug |
+   match stats), a neutral-centre momentum bar, a panelled minimap,
+   a stamina pill, a pill power meter, and a single-line ticker.
+   Same data as before — only the presentation changed. */
 export function drawHUD(m, t) {
-  // Top bar.
-  ctx.fillStyle = 'rgba(18,8,40,0.88)';
-  ctx.fillRect(0, 0, W, 34);
-  ctx.fillStyle = '#ffd21a';
-  ctx.font = 'bold 11px Arial'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText('SENJA CUP · ' + m.ladder.label, 10, 12);
-  ctx.fillStyle = '#ffb347';
-  ctx.font = '10px Arial';
-  ctx.fillText('QF → SF → FINAL', 10, 25);
-  // xG, left of centre.
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px Arial';
-  ctx.fillText('xG ' + m.stats.xg[0].toFixed(2) + ' – ' + m.stats.xg[1].toFixed(2), 236, 17);
-  // Score bug, centre.
-  const bugW = 208, bx = (W - bugW) / 2;
-  ctx.fillStyle = '#140a2e';
-  ctx.beginPath(); ctx.roundRect(bx, 4, bugW, 26, 6); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,210,26,0.7)'; ctx.lineWidth = 1; ctx.stroke();
-  ctx.fillStyle = m.homeClub.color;
-  ctx.fillRect(bx + 4, 8, 12, 18);
-  ctx.fillStyle = m.awayClub.color;
-  ctx.fillRect(bx + bugW - 16, 8, 12, 18);
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 13px Arial';
-  ctx.fillText(m.homeClub.short + '  ' + m.score[0] + ' – ' + m.score[1] + '  ' + m.awayClub.short,
-               W / 2, 13);
-  ctx.fillStyle = '#ffd21a'; ctx.font = 'bold 10px Arial';
-  ctx.fillText(fmtClock(m) + '  ' + halfLabel(m), W / 2, 25);
-  // Possession, right.
+  // Top bar with a gold hairline under it.
+  ctx.fillStyle = 'rgba(21,10,44,0.92)';
+  ctx.fillRect(0, 0, W, 42);
+  ctx.fillStyle = 'rgba(255,210,26,0.45)';
+  ctx.fillRect(0, 42, W, 1);
+
+  // Left: competition + round.
+  text('SENJA CUP', 12, 14, 'bold 13px Arial', UI.gold);
+  track(2); text(m.ladder.label, 12, 30, '9px Arial', UI.muted); track(0);
+
+  // Centre: score bug — team chips + score on tier 1, clock + half on tier 2.
+  const bugW = 252, bx = (W - bugW) / 2;
+  panel(bx, 5, bugW, 32, 7, UI.panelSolid, 'rgba(255,210,26,0.35)');
+  panel(bx + 4, 9, 52, 14, 3, m.homeClub.color);
+  text(m.homeClub.short, bx + 30, 16.5, 'bold 10px Arial', '#ffffff', 'center');
+  panel(bx + bugW - 56, 9, 52, 14, 3, m.awayClub.color);
+  text(m.awayClub.short, bx + bugW - 30, 16.5, 'bold 10px Arial', '#ffffff', 'center');
+  text(m.score[0] + ' – ' + m.score[1], W / 2, 16.5, 'bold 17px Arial', UI.cream, 'center');
+  ctx.fillStyle = UI.faint; ctx.fillRect(bx + 8, 26, bugW - 16, 1);
+  text(fmtClock(m) + '  ·  ' + halfLabel(m), W / 2, 32, 'bold 10px Arial', UI.gold, 'center');
+
+  // Right: match stats, two tidy lines (xG gold label, rest muted).
   const possTotal = m.stats.poss[0] + m.stats.poss[1];
   const p0 = possTotal > 1 ? Math.round(m.stats.poss[0] / possTotal * 100) : 50;
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 11px Arial'; ctx.textAlign = 'right';
-  ctx.fillText('POS ' + p0 + '% – ' + (100 - p0) + '%', W - 10, 12);
-  ctx.fillStyle = '#cbb8e8'; ctx.font = '10px Arial';
-  ctx.fillText('SHOTS ' + m.stats.shots[0] + ' – ' + m.stats.shots[1], W - 10, 25);
+  const xgVal = m.stats.xg[0].toFixed(2) + ' – ' + m.stats.xg[1].toFixed(2);
+  ctx.font = 'bold 11px Arial';
+  const xgW = ctx.measureText(xgVal).width;
+  text('xG', W - 12 - xgW - 5, 14, 'bold 11px Arial', UI.gold, 'right');
+  text(xgVal, W - 12, 14, 'bold 11px Arial', UI.cream, 'right');
+  text('POS ' + p0 + '% – ' + (100 - p0) + '%   ·   SHOTS ' + m.stats.shots[0] + ' – ' + m.stats.shots[1],
+       W - 12, 30, '10px Arial', UI.muted, 'right');
 
-  // Momentum bar (thin, under the top bar).
-  const my = 36, mw = 300, mx = (W - mw) / 2;
-  ctx.fillStyle = 'rgba(18,8,40,0.7)';
-  ctx.fillRect(mx - 2, my - 2, mw + 4, 10);
-  const grad = ctx.createLinearGradient(mx, 0, mx + mw, 0);
-  grad.addColorStop(0, m.awayClub.color); grad.addColorStop(0.5, '#888');
-  grad.addColorStop(1, m.homeClub.color);
-  ctx.fillStyle = grad; ctx.fillRect(mx, my, mw, 6);
-  const marker = mx + (m.momentum / 100) * mw;
-  ctx.fillStyle = '#fff';
-  ctx.beginPath(); ctx.moveTo(marker, my - 2); ctx.lineTo(marker - 4, my - 8);
-  ctx.lineTo(marker + 4, my - 8); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 8px Arial'; ctx.textAlign = 'center';
-  ctx.fillText('MOMENTUM', mx + mw / 2, my + 15);
+  // Momentum: neutral-centre bar — fill grows from the middle toward
+  // the side in front, in that side's team colour; white marker.
+  const mw = 280, mx = (W - mw) / 2, my = 52;
+  panel(mx - 2, my - 2, mw + 4, 9, 4.5, 'rgba(21,10,44,0.75)');
+  const mid = mx + mw / 2;
+  const mk = mx + (m.momentum / 100) * mw;
+  if (m.momentum > 50) {
+    ctx.fillStyle = m.homeClub.color;
+    rr(mid, my, mk - mid, 5, 2.5); ctx.fill();
+  } else if (m.momentum < 50) {
+    ctx.fillStyle = m.awayClub.color;
+    rr(mk, my, mid - mk, 5, 2.5); ctx.fill();
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(mk - 1, my - 2, 2, 9);
+  ctx.beginPath(); ctx.moveTo(mk, my - 2); ctx.lineTo(mk - 4, my - 8); ctx.lineTo(mk + 4, my - 8); ctx.closePath(); ctx.fill();
+  text(m.awayClub.short, mx - 6, my + 2.5, 'bold 8px Arial', UI.muted, 'right');
+  text(m.homeClub.short, mx + mw + 6, my + 2.5, 'bold 8px Arial', UI.muted, 'left');
+  track(2); text('MOMENTUM', W / 2, my + 14, '7.5px Arial', UI.muted, 'center'); track(0);
 
-  // Minimap (top-right, under the score bug).
+  // Minimap (top-right, panelled).
   drawMinimap(m);
 
-  // Stamina bar for the controlled player (bottom-left, above ticker).
+  // Stamina pill for the controlled player (bottom-left, above ticker).
   const c = m.controlled;
   if (c && m.phase === 'play') {
-    const sx = 10, sy = H - 52;
-    ctx.fillStyle = 'rgba(18,8,40,0.8)';
-    ctx.fillRect(sx - 2, sy - 2, 138, 20);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 9px Arial'; ctx.textAlign = 'left';
-    ctx.fillText(c.name.toUpperCase() + ' #' + c.num + '  STAMINA', sx + 3, sy + 6);
-    ctx.fillStyle = '#333';
-    ctx.fillRect(sx + 3, sy + 10, 128, 5);
-    ctx.fillStyle = c.stamina > 30 ? '#7dff6a' : '#ff5a3c';
-    ctx.fillRect(sx + 3, sy + 10, 128 * (c.stamina / 100), 5);
+    const sx = 10, sy = H - 62, sw = 152, sh = 28;
+    panel(sx, sy, sw, sh, 8, 'rgba(21,10,44,0.85)', UI.line);
+    text(c.name.toUpperCase() + ' #' + c.num, sx + 12, sy + 10, 'bold 9px Arial', UI.cream);
+    track(1.5); text('STAMINA', sx + sw - 12, sy + 10, '7.5px Arial', UI.muted, 'right'); track(0);
+    const bx2 = sx + 12, bw = sw - 24, by = sy + 19;
+    rr(bx2, by, bw, 5, 2.5); ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fill();
+    const frac = clamp(c.stamina / 100, 0, 1);
+    if (frac > 0) {
+      rr(bx2, by, bw * frac, 5, 2.5);
+      ctx.fillStyle = c.stamina > 30 ? '#7dff6a' : '#ff5a3c'; ctx.fill();
+    }
   }
 
   // Shot power meter while charging (near the shooter). Shown whenever a
@@ -349,190 +381,219 @@ export function drawHUD(m, t) {
     // but drawn unscaled like the rest of the HUD.
     const sp = cameraToScreen(m, c.x, depthToY(c.d));
     const px = clamp(sp.x - 75, 8, W - 158), py = sp.y + 10;
-    ctx.fillStyle = 'rgba(18,8,40,0.85)';
-    ctx.fillRect(px - 4, py - 6, 150, 26);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 9px Arial'; ctx.textAlign = 'left';
-    ctx.fillText('TEMBAKAN' + (m.bend < -0.15 ? '  ◀ LENGKUNG' : m.bend > 0.15 ? '  LENGKUNG ▶' : ''),
-                 px + 2, py + 2);
+    panel(px - 4, py - 6, 150, 30, 8, 'rgba(21,10,44,0.92)', UI.line);
+    text('TEMBAKAN', px + 2, py + 2, 'bold 9px Arial', UI.cream);
+    const bendTxt = m.bend < -0.15 ? '◀ LENGKUNG' : m.bend > 0.15 ? 'LENGKUNG ▶' : '';
+    if (bendTxt) text(bendTxt, px + 146, py + 2, 'bold 9px Arial', UI.gold, 'right');
+    rr(px + 2, py + 10, 138, 7, 3.5); ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fill();
     const pw = 138 * clamp(m.charge, 0, 1);
-    ctx.fillStyle = m.charge < 0.5 ? '#7dff6a' : m.charge < 0.8 ? '#ffd21a' : '#ff5a3c';
-    ctx.fillRect(px + 2, py + 8, pw, 7);
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
-    ctx.strokeRect(px + 2, py + 8, 138, 7);
+    if (pw > 0) {
+      rr(px + 2, py + 10, pw, 7, 3.5);
+      ctx.fillStyle = m.charge < 0.5 ? '#7dff6a' : m.charge < 0.8 ? '#ffd21a' : '#ff5a3c';
+      ctx.fill();
+    }
+    rr(px + 2, py + 10, 138, 7, 3.5);
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1; ctx.stroke();
   }
 
-  // Commentary ticker (bottom strip, always on).
-  ctx.fillStyle = 'rgba(18,8,40,0.92)';
-  ctx.fillRect(0, H - 28, W, 28);
-  ctx.fillStyle = '#ffd21a';
-  ctx.fillRect(0, H - 28, 4, 28);
+  // Commentary ticker (bottom strip, always on) — single line, no clipping.
+  ctx.fillStyle = 'rgba(21,10,44,0.95)';
+  ctx.fillRect(0, H - 26, W, 26);
+  ctx.fillStyle = 'rgba(255,210,26,0.5)';
+  ctx.fillRect(0, H - 26, W, 1);
+  panel(10, H - 21, 88, 16, 8, UI.gold);
+  text('KOMENTATOR', 54, H - 12.5, 'bold 9px Arial', UI.ink, 'center');
   const last = m.ticker[m.ticker.length - 1];
-  ctx.fillStyle = '#ffd21a'; ctx.font = 'bold 10px Arial'; ctx.textAlign = 'left';
-  ctx.fillText('KOMENTATOR', 12, H - 18);
-  ctx.fillStyle = '#ffffff'; ctx.font = '12px Arial';
-  ctx.fillText(last ? last.text : 'Selamat datang di SENJA CUP — sepak bola kampung di bawah senja.',
-               96, H - 18);
-  if (m.ticker.length > 1) {
-    ctx.fillStyle = '#cbb8e8'; ctx.font = '10px Arial';
-    ctx.fillText(m.ticker[m.ticker.length - 2].text, 96, H - 6);
-  }
+  text(last ? last.text : 'Selamat datang di SENJA CUP — sepak bola kampung di bawah senja.',
+       108, H - 12.5, '12px Arial', UI.cream);
 }
 
 export function drawMinimap(m) {
-  const mx = W - 128, my = 44, mw = 118, mh = 40;
-  ctx.fillStyle = 'rgba(18,8,40,0.8)';
-  ctx.fillRect(mx - 3, my - 3, mw + 6, mh + 6);
-  ctx.fillStyle = '#3f7a34';
-  ctx.fillRect(mx, my, mw, mh);
-  ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1;
-  ctx.strokeRect(mx, my, mw, mh);
-  ctx.beginPath(); ctx.moveTo(mx + mw / 2, my); ctx.lineTo(mx + mw / 2, my + mh); ctx.stroke();
+  const mx = W - 128, my = 50, mw = 118, mh = 30;
+  panel(mx - 4, my - 4, mw + 8, mh + 20, 6, 'rgba(21,10,44,0.85)', UI.line);
+  track(2); text('PETA', mx, my + 3, '8px Arial', UI.gold); track(0);
+  const py0 = my + 8;
+  ctx.fillStyle = '#2f6b2a';
+  ctx.fillRect(mx, py0, mw, mh);
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 1;
+  ctx.strokeRect(mx + 0.5, py0 + 0.5, mw - 1, mh - 1);
+  ctx.beginPath(); ctx.moveTo(mx + mw / 2, py0); ctx.lineTo(mx + mw / 2, py0 + mh); ctx.stroke();
   const px = (x) => mx + ((x - PITCH.x0) / (PITCH.x1 - PITCH.x0)) * mw;
-  const py = (d) => my + d * mh;
+  const py = (d) => py0 + d * mh;
   for (const p of m.players) {
     ctx.fillStyle = p.side === 'home' ? m.homeClub.color : m.awayClub.color;
-    ctx.beginPath(); ctx.arc(px(p.x), py(p.d), p === m.controlled ? 3.4 : 2.4, 0, 6.2832); ctx.fill();
+    ctx.beginPath(); ctx.arc(px(p.x), py(p.d), p === m.controlled ? 3.2 : 2.3, 0, 6.2832); ctx.fill();
+    if (p === m.controlled) {
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(px(p.x), py(p.d), 4.4, 0, 6.2832); ctx.stroke();
+    }
   }
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = '#ffffff';
   ctx.beginPath(); ctx.arc(px(m.ball.x), py(m.ball.d), 3, 0, 6.2832); ctx.fill();
-  ctx.fillStyle = '#cbb8e8'; ctx.font = '8px Arial'; ctx.textAlign = 'left';
-  ctx.fillText('PETA', mx, my - 6);
+  ctx.strokeStyle = 'rgba(21,10,44,0.9)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(px(m.ball.x), py(m.ball.d), 3, 0, 6.2832); ctx.stroke();
 }
 
 /* ---- banners & overlays ---- */
 export function drawGoalBanner(m) {
   const g = m.goalBanner; if (!g) return;
   const pop = g.t < 0.25 ? g.t / 0.25 : 1;
+  const accent = g.side === 'home' ? m.homeClub.color : m.awayClub.color;
   ctx.save();
   ctx.translate(W / 2, 190); ctx.scale(pop, pop);
-  ctx.fillStyle = 'rgba(18,8,40,0.85)';
-  ctx.beginPath(); ctx.roundRect(-190, -44, 380, 88, 10); ctx.fill();
-  ctx.strokeStyle = '#ffd21a'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = '#ffd21a'; ctx.font = 'bold 34px Arial'; ctx.textAlign = 'center';
-  ctx.fillText('GOOOL!', 0, -6);
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 14px Arial';
-  ctx.fillText(g.scorer + '  ·  ' + g.min + '  ·  ' +
-               m.homeClub.short + ' ' + m.score[0] + ' – ' + m.score[1] + ' ' + m.awayClub.short,
-               0, 18);
-  ctx.fillStyle = '#ffb347'; ctx.font = '11px Arial';
+  panel(-215, -48, 430, 96, 12, 'rgba(21,10,44,0.94)', 'rgba(255,210,26,0.55)');
+  // Scorer's team colour as a left accent stripe + gold top hairline,
+  // clipped to the card's rounded corners.
+  ctx.save();
+  rr(-215, -48, 430, 96, 12); ctx.clip();
+  ctx.fillStyle = accent; ctx.fillRect(-215, -48, 7, 96);
+  ctx.fillStyle = 'rgba(255,210,26,0.9)'; ctx.fillRect(-208, -48, 430, 2);
+  ctx.restore();
+  // GOOOL! with a soft drop shadow.
+  ctx.font = 'bold 36px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillText('GOOOL!', 2, -8);
+  ctx.fillStyle = UI.gold; ctx.fillText('GOOOL!', 0, -10);
+  text(g.scorer.toUpperCase() + '  ·  ' + g.min + '  ·  ' +
+       m.homeClub.short + ' ' + m.score[0] + ' – ' + m.score[1] + ' ' + m.awayClub.short,
+       0, 15, 'bold 14px Arial', UI.cream, 'center');
+  ctx.font = 'italic 11px Arial'; ctx.fillStyle = UI.amber;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('Lapangan Senja bergemuruh!', 0, 36);
   ctx.restore();
 }
 
 export function drawTitle(m) {
-  ctx.fillStyle = 'rgba(20,8,44,0.72)';
+  ctx.fillStyle = 'rgba(20,8,44,0.62)';
   ctx.fillRect(0, 0, W, H);
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffd21a'; ctx.font = 'bold 46px Arial';
-  ctx.fillText('SENJA CUP', W / 2, 150);
-  ctx.fillStyle = '#ffb347'; ctx.font = 'bold 16px Arial';
-  ctx.fillText('7v7 SEPAK BOLA KAMPUNG · GOLDEN HOUR', W / 2, 178);
-  ctx.fillStyle = '#fff'; ctx.font = '13px Arial';
-  ctx.fillText(m.homeClub.full + '  vs  ' + m.awayClub.full, W / 2, 208);
-  ctx.fillStyle = '#cbb8e8'; ctx.font = '12px Arial';
-  ctx.fillText(m.ladder.label + '  ·  Menang untuk melaju ke ' +
-               (m.ladderIdx === 0 ? 'SEMI FINAL' : m.ladderIdx === 1 ? 'FINAL' : 'JUARA'), W / 2, 230);
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 14px Arial';
-  ctx.fillText('Tekan ENTER atau klik untuk kick-off', W / 2, 268);
-  ctx.fillStyle = '#cbb8e8'; ctx.font = '11px Arial';
-  ctx.fillText('WASD gerak · Shift sprint · X oper · C terobosan · tahan Spasi tembak', W / 2, 292);
-  ctx.fillText('Kamu: RIAN #9 — striker Senja FC', W / 2, 310);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = 'bold 46px Arial';
+  ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillText('SENJA CUP', W / 2 + 2, 122);
+  ctx.fillStyle = UI.gold; ctx.fillText('SENJA CUP', W / 2, 120);
+  track(3); text('7v7 SEPAK BOLA KAMPUNG · GOLDEN HOUR', W / 2, 152, 'bold 14px Arial', UI.amber, 'center'); track(0);
+  ctx.fillStyle = UI.line; ctx.fillRect(W / 2 - 90, 170, 180, 1);
+  text(m.homeClub.full + '  vs  ' + m.awayClub.full, W / 2, 192, 'bold 14px Arial', UI.cream, 'center');
+  text(m.ladder.label + '  ·  Menang untuk melaju ke ' +
+       (m.ladderIdx === 0 ? 'SEMI FINAL' : m.ladderIdx === 1 ? 'FINAL' : 'JUARA'), W / 2, 214, '12px Arial', UI.muted, 'center');
+  // Pill prompt — one consistent pill style for all prompts.
+  panel(W / 2 - 140, 240, 280, 34, 17, 'rgba(255,210,26,0.12)', UI.gold);
+  text('TEKAN ENTER UNTUK KICK-OFF', W / 2, 257.5, 'bold 12px Arial', UI.gold, 'center');
+  text('WASD gerak · Shift sprint · X oper · C terobosan · tahan Spasi tembak', W / 2, 296, '11px Arial', UI.muted, 'center');
+  text('Kamu: RIAN #9 — striker Senja FC', W / 2, 316, '11px Arial', UI.cream, 'center');
 }
 
 export function drawHalftime(m) {
-  ctx.fillStyle = 'rgba(20,8,44,0.78)';
+  ctx.fillStyle = 'rgba(20,8,44,0.62)';
   ctx.fillRect(0, 0, W, H);
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffd21a'; ctx.font = 'bold 30px Arial';
-  ctx.fillText('TURUN MINUM', W / 2, 170);
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 20px Arial';
-  ctx.fillText(m.homeClub.short + ' ' + m.score[0] + ' – ' + m.score[1] + ' ' + m.awayClub.short,
-               W / 2, 206);
-  ctx.fillStyle = '#cbb8e8'; ctx.font = '12px Arial';
-  ctx.fillText('xG ' + m.stats.xg[0].toFixed(2) + ' – ' + m.stats.xg[1].toFixed(2) +
-               '   ·   Tembakan ' + m.stats.shots[0] + ' – ' + m.stats.shots[1], W / 2, 232);
-  ctx.fillText('Babak kedua segera dimulai…', W / 2, 258);
+  panel(214, 128, 340, 156, 12, 'rgba(21,10,44,0.95)', UI.line);
+  ctx.save(); rr(214, 128, 340, 156, 12); ctx.clip();
+  ctx.fillStyle = UI.gold; ctx.fillRect(214, 128, 340, 3); ctx.restore();
+  text('TURUN MINUM', W / 2, 162, 'bold 26px Arial', UI.gold, 'center');
+  text(m.homeClub.short + ' ' + m.score[0] + ' – ' + m.score[1] + ' ' + m.awayClub.short,
+       W / 2, 196, 'bold 20px Arial', UI.cream, 'center');
+  text('xG ' + m.stats.xg[0].toFixed(2) + ' – ' + m.stats.xg[1].toFixed(2) +
+       '   ·   Tembakan ' + m.stats.shots[0] + ' – ' + m.stats.shots[1], W / 2, 222, '12px Arial', UI.muted, 'center');
+  text('Babak kedua segera dimulai…', W / 2, 250, '12px Arial', UI.cream, 'center');
 }
 
 export function drawFulltime(m) {
-  ctx.fillStyle = 'rgba(20,8,44,0.82)';
+  // Lighter dim than before (0.55) so the golden-hour setting still
+  // shows through around the card.
+  ctx.fillStyle = 'rgba(20,8,44,0.55)';
   ctx.fillRect(0, 0, W, H);
   const possTotal = m.stats.poss[0] + m.stats.poss[1];
   const p0 = possTotal > 1 ? Math.round(m.stats.poss[0] / possTotal * 100) : 50;
   const won = m.score[0] > m.score[1];
   const draw = m.score[0] === m.score[1];
-  ctx.textAlign = 'center';
-  ctx.fillStyle = won ? '#7dff6a' : draw ? '#ffd21a' : '#ff5a3c';
-  ctx.font = 'bold 28px Arial';
-  ctx.fillText(won ? 'MENANG!' : draw ? 'SERI — ADU PENALTI?' : 'KALAH', W / 2, 92);
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 22px Arial';
-  ctx.fillText(m.homeClub.full + ' ' + m.score[0] + ' – ' + m.score[1] + ' ' + m.awayClub.full,
-               W / 2, 124);
-  ctx.fillStyle = '#ffb347'; ctx.font = '12px Arial';
-  ctx.fillText(m.ladder.label + ' · ' + fmtClock(m) + ' · Wasit meniup peluit panjang', W / 2, 146);
-  // Stats table.
+  const resultColor = won ? '#7dff6a' : draw ? UI.gold : '#ff5a3c';
+  const accent = won ? m.homeClub.color : draw ? UI.gold : m.awayClub.color;
+  // Card with a winner-colour accent strip on top.
+  const cx0 = 154, cy0 = 40, cw = 460, ch = 400;
+  panel(cx0, cy0, cw, ch, 14, 'rgba(21,10,44,0.96)', UI.line);
+  ctx.save(); rr(cx0, cy0, cw, ch, 14); ctx.clip();
+  ctx.fillStyle = accent; ctx.fillRect(cx0, cy0, cw, 4); ctx.restore();
+
+  text(won ? 'MENANG!' : draw ? 'SERI — ADU PENALTI?' : 'KALAH', W / 2, 76, 'bold 26px Arial', resultColor, 'center');
+  text(m.homeClub.full + ' ' + m.score[0] + ' – ' + m.score[1] + ' ' + m.awayClub.full,
+       W / 2, 106, 'bold 20px Arial', UI.cream, 'center');
+  text(m.ladder.label + ' · ' + fmtClock(m) + ' · Wasit meniup peluit panjang', W / 2, 126, '11px Arial', UI.muted, 'center');
+  ctx.fillStyle = UI.faint; ctx.fillRect(cx0 + 24, 138, cw - 48, 1);
+
+  // Stats table: label right-aligned, home value, away value, with a
+  // vertical divider; the better number in each row takes its team colour.
+  const labX = 350, homeX = 384, awayX = 448, divX = 416;
+  track(2); text('STATISTIK PERTANDINGAN', W / 2, 154, 'bold 11px Arial', UI.gold, 'center'); track(0);
+  text(m.homeClub.short, homeX, 171, 'bold 10px Arial', m.homeClub.color, 'center');
+  text(m.awayClub.short, awayX, 171, 'bold 10px Arial', m.awayClub.color, 'center');
   const rows = [
-    ['xG', m.stats.xg[0].toFixed(2), m.stats.xg[1].toFixed(2)],
-    ['Tembakan', String(m.stats.shots[0]), String(m.stats.shots[1])],
-    ['Tembakan tepat sasaran', String(m.stats.onTarget[0]), String(m.stats.onTarget[1])],
-    ['Penyelamatan kiper', String(m.stats.saves[0]), String(m.stats.saves[1])],
-    ['Kena tiang', String(m.stats.posts[0]), String(m.stats.posts[1])],
-    ['Penguasaan bola', p0 + '%', (100 - p0) + '%'],
+    ['xG', m.stats.xg[0].toFixed(2), m.stats.xg[1].toFixed(2), m.stats.xg[0], m.stats.xg[1]],
+    ['Tembakan', String(m.stats.shots[0]), String(m.stats.shots[1]), m.stats.shots[0], m.stats.shots[1]],
+    ['Tembakan tepat sasaran', String(m.stats.onTarget[0]), String(m.stats.onTarget[1]), m.stats.onTarget[0], m.stats.onTarget[1]],
+    ['Penyelamatan kiper', String(m.stats.saves[0]), String(m.stats.saves[1]), m.stats.saves[0], m.stats.saves[1]],
+    ['Kena tiang', String(m.stats.posts[0]), String(m.stats.posts[1]), m.stats.posts[0], m.stats.posts[1]],
+    ['Penguasaan bola', p0 + '%', (100 - p0) + '%', p0, 100 - p0],
   ];
-  ctx.font = '12px Arial';
-  let y = 176;
-  ctx.fillStyle = '#ffd21a'; ctx.font = 'bold 12px Arial';
-  ctx.fillText('STATISTIK PERTANDINGAN', W / 2, y); y += 18;
-  for (const [label, a, b] of rows) {
-    ctx.fillStyle = '#cbb8e8'; ctx.font = '12px Arial';
-    ctx.fillText(label, W / 2, y);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 12px Arial';
-    ctx.textAlign = 'right'; ctx.fillText(a, W / 2 - 92, y);
-    ctx.textAlign = 'left'; ctx.fillText(b, W / 2 + 92, y);
-    ctx.textAlign = 'center'; y += 17;
+  let y = 188;
+  for (const [label, a, b, na, nb] of rows) {
+    text(label, labX, y, '12px Arial', UI.muted, 'right');
+    text(a, homeX, y, 'bold 12px Arial', na >= nb ? m.homeClub.color : UI.muted, 'center');
+    text(b, awayX, y, 'bold 12px Arial', nb >= na ? m.awayClub.color : UI.muted, 'center');
+    ctx.fillStyle = UI.faint; ctx.fillRect(cx0 + 24, y + 8, cw - 48, 1);
+    y += 15;
   }
-  // Scorers.
-  y += 4;
-  ctx.fillStyle = '#ffd21a'; ctx.font = 'bold 12px Arial';
-  ctx.fillText('PENCETAK GOL', W / 2, y); y += 16;
-  ctx.fillStyle = '#fff'; ctx.font = '12px Arial';
+  ctx.fillStyle = UI.faint; ctx.fillRect(divX, 166, 1, y - 166 - 8);
+
+  // Scorers: team-colour dot + name + minute, centred as a group.
+  track(2); text('PENCETAK GOL', W / 2, 284, 'bold 11px Arial', UI.gold, 'center'); track(0);
+  y = 300;
   if (m.stats.scorers.length) {
-    for (const s of m.stats.scorers)
-      ctx.fillText(s.name + '  ' + s.min + '  (' + (s.side === 'home' ? 'SENJA' : m.awayClub.short) + ')', W / 2, y), y += 15;
-  } else ctx.fillText('— tidak ada gol —', W / 2, y), y += 15;
-  // Cup ladder position.
-  y += 8;
-  ctx.fillStyle = '#ffd21a'; ctx.font = 'bold 12px Arial';
-  ctx.fillText('TANGGA SENJA CUP', W / 2, y); y += 16;
-  ctx.font = '12px Arial';
-  const ladderRows = LADDER.map((L, i) => {
+    for (const s of m.stats.scorers) {
+      const col = s.side === 'home' ? m.homeClub.color : m.awayClub.color;
+      const line = s.name + '  ' + s.min;
+      ctx.font = '12px Arial';
+      const tw = ctx.measureText(line).width;
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(W / 2 - tw / 2 - 10, y, 3.5, 0, 6.2832); ctx.fill();
+      text(line, W / 2, y, '12px Arial', UI.cream, 'center');
+      y += 15;
+    }
+  } else { text('— tidak ada gol —', W / 2, y, '12px Arial', UI.muted, 'center'); y += 15; }
+
+  // Cup ladder: round | opponent | result, aligned columns.
+  track(2); text('TANGGA SENJA CUP', W / 2, 348, 'bold 11px Arial', UI.gold, 'center'); track(0);
+  y = 364;
+  for (let i = 0; i < LADDER.length; i++) {
+    const L = LADDER[i];
     const res = m.results.find(r => r.round === L.round);
-    const mark = res ? (res.won ? ' ✓  ' + res.score[0] + '–' + res.score[1]
-                                 : ' ✗  ' + res.score[0] + '–' + res.score[1])
-                     : (i === m.ladderIdx ? ' ◀ SEDANG BERMAIN' : '');
-    return L.label + ' — ' + (i === 0 ? 'KAMPUNG UTD' : i === 1 ? 'BAMBU RUNCING FC' : 'MERAPI ROVERS') + mark;
-  });
-  for (const row of ladderRows) {
-    ctx.fillStyle = row.includes('◀') ? '#ffd21a' : '#fff';
-    ctx.fillText(row, W / 2, y); y += 16;
+    const opp = i === 0 ? 'KAMPUNG UTD' : i === 1 ? 'BAMBU RUNCING FC' : 'MERAPI ROVERS';
+    text(L.label, cx0 + 24, y, 'bold 11px Arial', i === m.ladderIdx ? UI.gold : UI.cream);
+    text('— ' + opp, 330, y, '11px Arial', UI.muted);
+    let mark = '', col = UI.muted;
+    if (res) {
+      mark = (res.won ? '✓  ' : '✗  ') + res.score[0] + '–' + res.score[1];
+      col = res.won ? '#7dff6a' : '#ff5a3c';
+    } else if (i === m.ladderIdx) { mark = '▶  SEDANG BERMAIN'; col = UI.gold; }
+    if (mark) text(mark, cx0 + cw - 24, y, 'bold 11px Arial', col, 'right');
+    y += 15;
   }
-  ctx.fillStyle = '#cbb8e8'; ctx.font = '11px Arial';
-  ctx.fillText(won && m.ladderIdx < 2 ? 'Tekan ENTER — lanjut ke ' + LADDER[m.ladderIdx + 1].label
-              : won ? 'Tekan ENTER — angkat trofi!' : 'Tekan R — ulangi pertandingan', W / 2, y + 10);
+  // Footer prompt as a pill (same pill language as the title screen).
+  const fTxt = won && m.ladderIdx < 2 ? 'TEKAN ENTER — LANJUT KE ' + LADDER[m.ladderIdx + 1].label
+             : won ? 'TEKAN ENTER — ANGKAT TROFI!' : 'TEKAN R — ULANGI PERTANDINGAN';
+  panel(W / 2 - 150, 408, 300, 22, 11, 'rgba(255,210,26,0.12)', UI.gold);
+  text(fTxt, W / 2, 419.5, 'bold 11px Arial', UI.gold, 'center');
 }
 
 export function drawChampions(m) {
-  ctx.fillStyle = 'rgba(20,8,44,0.85)';
+  ctx.fillStyle = 'rgba(20,8,44,0.6)';
   ctx.fillRect(0, 0, W, H);
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffd21a'; ctx.font = 'bold 40px Arial';
-  ctx.fillText('🏆  JUARA SENJA CUP!', W / 2, 200);
-  ctx.fillStyle = '#fff'; ctx.font = '15px Arial';
-  ctx.fillText('SENJA FC mengangkat trofi di bawah lampu senja.', W / 2, 236);
-  ctx.fillStyle = '#cbb8e8'; ctx.font = '12px Arial';
-  ctx.fillText('QF ' + m.results[0].score.join('–') + '  ·  SF ' + (m.results[1] || { score: ['?','?'] }).score.join('–') +
-               '  ·  Final ' + (m.results[2] || { score: ['?','?'] }).score.join('–'), W / 2, 262);
-  ctx.fillText('Tekan R untuk bermain lagi', W / 2, 292);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = 'bold 38px Arial';
+  ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillText('★  JUARA SENJA CUP!  ★', W / 2 + 2, 202);
+  ctx.fillStyle = UI.gold; ctx.fillText('★  JUARA SENJA CUP!  ★', W / 2, 200);
+  text('SENJA FC mengangkat trofi di bawah lampu senja.', W / 2, 238, '15px Arial', UI.cream, 'center');
+  text('QF ' + m.results[0].score.join('–') + '  ·  SF ' + (m.results[1] || { score: ['?','?'] }).score.join('–') +
+       '  ·  Final ' + (m.results[2] || { score: ['?','?'] }).score.join('–'), W / 2, 264, '12px Arial', UI.muted, 'center');
+  panel(W / 2 - 130, 286, 260, 30, 15, 'rgba(255,210,26,0.12)', UI.gold);
+  text('TEKAN R UNTUK BERMAIN LAGI', W / 2, 301.5, 'bold 11px Arial', UI.gold, 'center');
 }
 
 /* ---- ball-following camera (Engine 16 revision, renderer only) ----
