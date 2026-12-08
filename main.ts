@@ -1,18 +1,20 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
-// game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
-// modules, no library and no network request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// SENJA CUP — hand-in program for the best-soccer-game bounty (Node 22,
+// standard library only). The game itself is the static files under game/:
+// a 7v7 kampung football match at golden hour, written as ES modules
+// (game/index.html plus game/src/*.js), with no build step, no library and
+// no network request — it plays offline in a desktop browser from its own
+// files, served over plain HTTP. This program copies game/ and screenshots/
+// from beside this file to /output and writes /output/dossier.json, the
+// summary the judge reads, using the vendored make.fun library.
 //
-// Serve it locally with `node serve.ts`, then open http://localhost:8080.
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
+// Run it locally the same way the grader does:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// and open the game itself with any static server, e.g. from game/:
+//   python3 -m http.server 8080
+// The match RNG is seeded, so ?demo=1&seed=7 replays the same match and
+// ?selftest=1 simulates a whole match headlessly (17 checks).
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,6 +45,13 @@ try {
     join(out, 'dossier.json'),
     buildDossier(out, caps),
   );
+  // SENJA CUP receipt: confirm the dossier the grader will read is on disk,
+  // non-empty and valid JSON before this program exits successfully.
+  const dossierPath = join(out, 'dossier.json');
+  const dossierBytes = statSync(dossierPath).size;
+  if (dossierBytes === 0) throw new Error('dossier.json is empty');
+  JSON.parse(readFileSync(dossierPath, 'utf8'));
+  console.log(`SENJA CUP handed in: dossier.json (${dossierBytes} bytes) in ${out}`);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
